@@ -1,0 +1,130 @@
+# Ollama Multi-Instance Manager Configuration
+# 
+# This file defines the instances you want to run and their settings.
+# Each instance runs a separate Ollama server with a different model.
+
+instances:
+  # Instance 1: General Purpose Assistant
+  - name: "General Assistant"
+    model: "llama3"              # Model name (must match 'ollama list')
+    port: 11434                  # Port for this instance
+    parameters:
+      temperature: 0.7           # 0.0 (focused) to 1.0 (creative)
+      num_ctx: 4096             # Context window size in tokens
+      top_p: 0.9                # Nucleus sampling parameter
+      top_k: 40                 # Top-k sampling parameter
+      repeat_penalty: 1.1       # Penalty for repetition
+  
+  # Instance 2: Code Assistant
+  - name: "Code Helper"
+    model: "codellama"
+    port: 11435
+    parameters:
+      temperature: 0.3           # Lower temperature for more deterministic code
+      num_ctx: 8192             # Larger context for code
+      top_p: 0.9
+      top_k: 40
+      repeat_penalty: 1.1
+  
+  # Instance 3: Creative Writer
+  - name: "Creative Writer"
+    model: "mistral"
+    port: 11436
+    parameters:
+      temperature: 0.9           # Higher temperature for creativity
+      num_ctx: 4096
+      top_p: 0.9
+      top_k: 40
+      repeat_penalty: 1.1
+  
+  # Instance 4: Quick Responses
+  - name: "Quick Answers"
+    model: "phi"                 # Smaller, faster model
+    port: 11437
+    parameters:
+      temperature: 0.7
+      num_ctx: 2048             # Smaller context for speed
+      top_p: 0.9
+      top_k: 40
+      repeat_penalty: 1.1
+  
+  # Instance 5: Data Analysis
+  - name: "Data Analyst"
+    model: "llama3"
+    port: 11438
+    parameters:
+      temperature: 0.5           # Lower temperature for analytical work
+      num_ctx: 4096
+      top_p: 0.9
+      top_k: 40
+      repeat_penalty: 1.1
+  
+  # Instance 6: Research Assistant
+  - name: "Research Helper"
+    model: "mistral"
+    port: 11439
+    parameters:
+      temperature: 0.6           # Balanced for research tasks
+      num_ctx: 8192             # Larger context for research
+      top_p: 0.9
+      top_k: 40
+      repeat_penalty: 1.1
+
+# Application Settings
+settings:
+  # Path to Ollama binary
+  # Use "ollama" if it's in your PATH, or provide full path
+  # Windows example: "C:\\Program Files\\Ollama\\ollama.exe"
+  # macOS/Linux example: "/usr/local/bin/ollama"
+  ollama_binary: "ollama"
+  
+  # Auto-start all instances when the application launches
+  auto_start: true
+  
+  # Save conversation history to disk
+  save_conversations: true
+  
+  # Maximum number of conversation turns to keep in memory per instance
+  conversation_history_length: 50
+  
+  # Timeout in seconds to wait for an instance to start
+  startup_timeout: 60
+  
+  # Interval in seconds between health checks
+  health_check_interval: 30
+  
+  # Logging level: DEBUG, INFO, WARNING, ERROR
+  log_level: "INFO"
+
+# Notes:
+# 1. Before running, make sure you've pulled the models:
+#    ollama pull llama3
+#    ollama pull codellama
+#    ollama pull mistral
+#    ollama pull phi
+#
+# 2. Verify models are installed:
+#    ollama list
+#
+# 3. Make sure the ports are available (11434-11439 by default for 6 instances)
+#
+# 4. You can add/remove instances as needed, just make sure:
+#    - Each has a unique port
+#    - Model names match exactly what's in 'ollama list'
+#    - You have enough RAM (2-8GB per model)
+#    - Consider skipping instances via the UI to conserve memory
+#
+# 5. Parameter guidelines:
+#    - temperature: Lower (0.1-0.3) for factual/code, higher (0.7-1.0) for creative
+#    - num_ctx: Larger for longer conversations, but uses more RAM
+#    - top_p: Usually keep at 0.9
+#    - top_k: Usually keep at 40
+#    - repeat_penalty: Increase if model repeats too much
+
+# Alternative Model Suggestions:
+# - For smaller systems: tinyllama, orca-mini
+# - For coding: deepseek-coder, starcoder
+# - For chat: llama3, mistral, gemma
+# - For speed: phi, tinyllama, qwen
+# - For quality: llama3:70b (if you have 64GB+ RAM)
+
