@@ -7,6 +7,7 @@ from typing import List, Dict, Optional, Any
 from dataclasses import dataclass
 
 from langchain_ollama import ChatOllama
+from langchain_core.messages import HumanMessage, SystemMessage
 
 
 @dataclass
@@ -17,6 +18,7 @@ class InstanceConfig:
     model_name: Optional[str] = None
     base_url: str = "http://localhost:11434"
     temperature: float = 0.7
+    system_prompt: Optional[str] = None
     
     
 @dataclass
@@ -77,7 +79,8 @@ class TournamentManager:
         self, 
         instance_id: str, 
         model_name: str,
-        temperature: float = 0.7
+        temperature: float = 0.7,
+        system_prompt: Optional[str] = None
     ) -> bool:
         """
         Configure a specific instance with a model.
@@ -86,6 +89,7 @@ class TournamentManager:
             instance_id: ID of the instance to configure
             model_name: Name of the Ollama model to use
             temperature: Temperature parameter for generation
+            system_prompt: Optional system prompt for this instance
             
         Returns:
             True if configuration successful
@@ -107,6 +111,7 @@ class TournamentManager:
         # Update configuration
         instance_config.model_name = model_name
         instance_config.temperature = temperature
+        instance_config.system_prompt = system_prompt
         
         try:
             # Create LangChain ChatOllama Runnable with explicit model parameters
@@ -129,12 +134,17 @@ class TournamentManager:
             self._configured[instance_id] = False
             return False
     
-    def configure_all_instances(self, model_selections: Dict[str, str]) -> Dict[str, bool]:
+    def configure_all_instances(
+        self, 
+        model_selections: Dict[str, str],
+        system_prompts: Optional[Dict[str, str]] = None
+    ) -> Dict[str, bool]:
         """
         Configure all instances at once.
         
         Args:
             model_selections: Dictionary mapping instance_id to model_name
+            system_prompts: Optional dictionary mapping instance_id to system_prompt
             
         Returns:
             Dictionary mapping instance_id to success status
@@ -142,10 +152,12 @@ class TournamentManager:
         Satisfies FR2.3: Single configuration action
         """
         results = {}
+        system_prompts = system_prompts or {}
         
         for instance_id, model_name in model_selections.items():
             if model_name:  # Only configure if model is selected
-                success = self.configure_instance(instance_id, model_name)
+                system_prompt = system_prompts.get(instance_id, None)
+                success = self.configure_instance(instance_id, model_name, system_prompt=system_prompt)
                 results[instance_id] = success
             else:
                 results[instance_id] = False
@@ -214,7 +226,16 @@ class TournamentManager:
             start_time = time.time()
             
             # FR3.3: Use async methods (ainvoke)
-            response = await runnable.ainvoke(prompt)
+            # If system prompt is provided and not empty, send as messages
+            if instance_config.system_prompt and instance_config.system_prompt.strip():
+                messages = [
+                    SystemMessage(content=instance_config.system_prompt),
+                    HumanMessage(content=prompt)
+                ]
+                response = await runnable.ainvoke(messages)
+            else:
+                # Send as usual if no system prompt
+                response = await runnable.ainvoke(prompt)
             
             end_time = time.time()
             latency = end_time - start_time

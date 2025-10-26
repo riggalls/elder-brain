@@ -1,7 +1,7 @@
 """Gradio UI for Elder Brain Tournament Stack"""
 
 import gradio as gr
-from typing import List, Tuple, Dict, Any
+from typing import List, Tuple, Dict, Any, Optional
 
 from ..core.tournament_manager import TournamentManager
 from ..utils.ollama_helper import OllamaHelper
@@ -68,6 +68,44 @@ class TournamentUI:
             print("   Make sure Ollama is running: ollama serve")
             return (["--- None (Skip) ---", f"Error: {str(e)}"], error_msg)
     
+    def _format_memory_status(self, selections: List[Optional[str]]) -> str:
+        """Generate a concise memory status string for the UI."""
+        available_memory = get_available_memory_gb()
+
+        def is_valid_model(model: Optional[str]) -> bool:
+            return (
+                model and
+                not model.startswith("---") and
+                not model.startswith("No models") and
+                not model.startswith("Error")
+            )
+
+        valid_selections = [m for m in selections if is_valid_model(m)]
+
+        if not valid_selections:
+            return f"✅ Available {available_memory:.1f} GB | No models selected"
+
+        total_memory = estimate_total_memory_needed(valid_selections)
+        remaining = available_memory - total_memory
+        can_run_concurrent = remaining >= 0
+
+        count = len(valid_selections)
+        model_label = "model" if count == 1 else "models"
+
+        status_parts = [
+            ("✅" if can_run_concurrent else "❌") + f" Available {available_memory:.1f} GB",
+            f"Need {total_memory:.1f} GB ({count} {model_label})"
+        ]
+
+        if can_run_concurrent:
+            status_parts.append(f"Free {remaining:.1f} GB")
+            status_parts.append("Run concurrent")
+        else:
+            status_parts.append(f"Over {abs(remaining):.1f} GB")
+            status_parts.append("Use batches")
+
+        return " | ".join(status_parts)
+
     def configure_instances_handler(
         self,
         model1: str,
@@ -75,16 +113,23 @@ class TournamentUI:
         model3: str,
         model4: str,
         model5: str,
-        model6: str
-    ) -> Tuple[str, str, str, str, str, str, str]:
+        model6: str,
+        sysprompt1: str,
+        sysprompt2: str,
+        sysprompt3: str,
+        sysprompt4: str,
+        sysprompt5: str,
+        sysprompt6: str
+    ) -> Tuple[str, str, str, str, str, str, str, str]:
         """
         Handle the "Configure Instances" button click.
         
         Args:
             model1-6: Selected model names for each instance (or "--- None (Skip) ---")
+            sysprompt1-6: System prompts for each instance (optional)
             
         Returns:
-            Tuple of status messages for each instance + overall status
+            Tuple of status messages for each instance + overall status + memory status
             
         Satisfies FR2.3: Single button to finalize all assignments
         """
@@ -105,12 +150,23 @@ class TournamentUI:
             "instance_6": model6 if is_valid_model(model6) else None
         }
         
+        # Collect system prompts (only for configured instances)
+        system_prompts = {
+            "instance_1": sysprompt1 if sysprompt1 and sysprompt1.strip() else None,
+            "instance_2": sysprompt2 if sysprompt2 and sysprompt2.strip() else None,
+            "instance_3": sysprompt3 if sysprompt3 and sysprompt3.strip() else None,
+            "instance_4": sysprompt4 if sysprompt4 and sysprompt4.strip() else None,
+            "instance_5": sysprompt5 if sysprompt5 and sysprompt5.strip() else None,
+            "instance_6": sysprompt6 if sysprompt6 and sysprompt6.strip() else None
+        }
+        
         # Check memory requirements
         selected_models = [m for m in model_selections.values() if m]
         estimated_memory = estimate_total_memory_needed(selected_models)
-        
-        # Configure all instances
-        results = self.tournament_manager.configure_all_instances(model_selections)
+        memory_status = self._format_memory_status(list(model_selections.values()))
+
+        # Configure all instances with system prompts
+        results = self.tournament_manager.configure_all_instances(model_selections, system_prompts)
         
         # Generate status messages
         statuses = []
@@ -149,7 +205,7 @@ class TournamentUI:
         else:
             overall = "⚠️ Some instances failed to configure. Check status above."
         
-        return tuple(statuses + [overall])
+        return tuple(statuses + [overall, memory_status])
     
     def think_handler(
         self, 
@@ -340,9 +396,24 @@ class TournamentUI:
             
         Satisfies all UI requirements
         """
+        # Determine default model selections for each instance
+        default_selections: List[str] = []
+        for idx in range(6):
+            if idx == 0 and len(self.available_models_with_none) > 1:
+                default = self.available_models_with_none[1]
+            elif idx == 1 and len(self.available_models_with_none) > 2:
+                default = self.available_models_with_none[2]
+            else:
+                default = self.available_models_with_none[0]
+            default_selections.append(default)
+
+        initial_memory_status = self._format_memory_status(default_selections)
+
+        from .theme import ElderBrainTheme
+
         with gr.Blocks(
             title="Elder Brain - Tournament Stack",
-            theme=gr.themes.Soft()
+            theme=ElderBrainTheme()
         ) as interface:
             
             gr.Markdown(
@@ -381,8 +452,9 @@ class TournamentUI:
                 available_mem = get_available_memory_gb()
                 memory_estimate = gr.Textbox(
                     label="💾 Estimated Memory Usage",
-                    value=f"Available: {available_mem:.1f} GB | Select models to see estimate",
-                    interactive=False
+                    value=initial_memory_status,
+                    interactive=False,
+                    lines=6
                 )
             
             gr.Markdown("---")  # Visual separator
@@ -392,7 +464,13 @@ class TournamentUI:
                 model_dropdown_1 = gr.Dropdown(
                     label="Instance 1 - Model Selection",
                     choices=self.available_models_with_none,
-                    value=self.available_models_with_none[1] if len(self.available_models_with_none) > 1 else self.available_models_with_none[0],
+                    value=default_selections[0],
+                    interactive=True
+                )
+                system_prompt_1 = gr.Textbox(
+                    label="Instance 1 - System Prompt (Optional)",
+                    placeholder="Enter system prompt for this instance (leave empty for default)...",
+                    lines=2,
                     interactive=True
                 )
                 status_1 = gr.Textbox(
@@ -401,70 +479,103 @@ class TournamentUI:
                     interactive=False
                 )
             
+            # Instance 2 (no background)
             with gr.Row():
                 model_dropdown_2 = gr.Dropdown(
                     label="Instance 2 - Model Selection",
                     choices=self.available_models_with_none,
-                    value=self.available_models_with_none[2] if len(self.available_models_with_none) > 2 else self.available_models_with_none[0],
+                    value=default_selections[1],
                     interactive=True
                 )
+                system_prompt_2 = gr.Textbox(
+                    label="Instance 2 - System Prompt (Optional)",
+                    placeholder="Enter system prompt for this instance (leave empty for default)...",
+                    lines=2,
+                     interactive=True
+                 )
                 status_2 = gr.Textbox(
                     label="Instance 2 Status",
-                    value="⚪ Not configured",
-                    interactive=False
-                )
+                     value="⚪ Not configured",
+                     interactive=False
+                 )
             
             with gr.Row():
                 model_dropdown_3 = gr.Dropdown(
                     label="Instance 3 - Model Selection",
                     choices=self.available_models_with_none,
-                    value="--- None (Skip) ---",
+                    value=default_selections[2],
                     interactive=True
-                )
+                 )
+                system_prompt_3 = gr.Textbox(
+                    label="Instance 3 - System Prompt (Optional)",
+                    placeholder="Enter system prompt for this instance (leave empty for default)...",
+                    lines=2,
+                     interactive=True
+                 )
                 status_3 = gr.Textbox(
                     label="Instance 3 Status",
-                    value="⚪ Not configured",
-                    interactive=False
-                )
+                     value="⚪ Not configured",
+                     interactive=False
+                 )
             
+            # Instance 4 (no background)
             with gr.Row():
                 model_dropdown_4 = gr.Dropdown(
                     label="Instance 4 - Model Selection",
                     choices=self.available_models_with_none,
-                    value="--- None (Skip) ---",
+                    value=default_selections[3],
                     interactive=True
-                )
+                 )
+                system_prompt_4 = gr.Textbox(
+                    label="Instance 4 - System Prompt (Optional)",
+                    placeholder="Enter system prompt for this instance (leave empty for default)...",
+                    lines=2,
+                     interactive=True
+                 )
                 status_4 = gr.Textbox(
                     label="Instance 4 Status",
-                    value="⚪ Not configured",
-                    interactive=False
-                )
+                     value="⚪ Not configured",
+                     interactive=False
+                 )
             
             with gr.Row():
                 model_dropdown_5 = gr.Dropdown(
                     label="Instance 5 - Model Selection",
                     choices=self.available_models_with_none,
-                    value="--- None (Skip) ---",
+                    value=default_selections[4],
                     interactive=True
-                )
+                 )
+                system_prompt_5 = gr.Textbox(
+                    label="Instance 5 - System Prompt (Optional)",
+                    placeholder="Enter system prompt for this instance (leave empty for default)...",
+                    lines=2,
+                     interactive=True
+                 )
                 status_5 = gr.Textbox(
                     label="Instance 5 Status",
-                    value="⚪ Not configured",
-                    interactive=False
-                )
+                     value="⚪ Not configured",
+                     interactive=False
+                 )
             
+            # Instance 6 (no background)
             with gr.Row():
                 model_dropdown_6 = gr.Dropdown(
                     label="Instance 6 - Model Selection",
                     choices=self.available_models_with_none,
-                    value="--- None (Skip) ---",
+                    value=default_selections[5],
                     interactive=True
-                )
+                 )
+                system_prompt_6 = gr.Textbox(
+                    label="Instance 6 - System Prompt (Optional)",
+                    placeholder="Enter system prompt for this instance (leave empty for default)...",
+                    lines=2,
+                     interactive=True
+                 )
                 status_6 = gr.Textbox(
                     label="Instance 6 Status",
-                    value="⚪ Not configured",
-                    interactive=False
-                )
+                     value="⚪ Not configured",
+                     interactive=False
+                 )
             
             # UIR1.3: Single "Configure Instances" button
             with gr.Row():
@@ -581,53 +692,14 @@ class TournamentUI:
             
             def update_memory_estimate(model1, model2, model3, model4, model5, model6):
                 """Update memory estimate based on selected models"""
-                # Helper function to check if a model selection is valid
-                def is_valid_model(model: str) -> bool:
-                    return (model and 
-                            not model.startswith("---") and 
-                            not model.startswith("No models") and 
-                            not model.startswith("Error"))
-                
-                # Get current available memory
-                available_memory = get_available_memory_gb()
-                
-                # Get valid selections
-                selected = [m for m in [model1, model2, model3, model4, model5, model6] if is_valid_model(m)]
-                
-                if not selected:
-                    return f"Available: {available_memory:.1f} GB | No models selected (0 GB needed)"
-                
-                # Calculate total memory (includes overhead)
-                total_memory = estimate_total_memory_needed(selected)
-                
-                # Generate status message with color coding
-                count = len(selected)
-                remaining = available_memory - total_memory
-                
-                # Base message with available memory
-                base_msg = f"Available: {available_memory:.1f} GB | {count} model(s): ~{total_memory:.1f} GB"
-                
-                if total_memory <= 7.0 and remaining > 4.0:
-                    # Safe - green
-                    status = f"✅ {base_msg} | {remaining:.1f} GB free (Safe)"
-                elif total_memory <= available_memory * 0.75:
-                    # Caution - yellow
-                    status = f"⚠️ {base_msg} | {remaining:.1f} GB free (Should work)"
-                elif total_memory <= available_memory:
-                    # High usage - orange
-                    status = f"⚠️ {base_msg} | {remaining:.1f} GB free (Tight - may fail)"
-                else:
-                    # Danger - red
-                    excess = total_memory - available_memory
-                    status = f"❌ {base_msg} | EXCEEDS by {excess:.1f} GB (Will fail!)"
-                
-                return status
-            
+                selections = [model1, model2, model3, model4, model5, model6]
+                return self._format_memory_status(selections)
+
             def clear_results():
                 """Clear all result displays"""
                 empty = ""
                 return (empty, empty, empty, empty, empty, empty, empty)
-            
+
             # Wire up event handlers
             load_models_btn.click(
                 fn=load_models,
@@ -658,7 +730,13 @@ class TournamentUI:
                     model_dropdown_3,
                     model_dropdown_4,
                     model_dropdown_5,
-                    model_dropdown_6
+                    model_dropdown_6,
+                    system_prompt_1,
+                    system_prompt_2,
+                    system_prompt_3,
+                    system_prompt_4,
+                    system_prompt_5,
+                    system_prompt_6
                 ],
                 outputs=[
                     status_1,
@@ -667,7 +745,8 @@ class TournamentUI:
                     status_4,
                     status_5,
                     status_6,
-                    overall_status
+                    overall_status,
+                    memory_estimate
                 ]
             )
             
