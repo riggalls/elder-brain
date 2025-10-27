@@ -2,51 +2,42 @@
 
 ## Current Version: **0.3**
 
-Release Date: January 25, 2025
+Release Date: January 10, 2025
 
 ## What's New in v0.3
 
 ### 🎯 Major Features
 
-1. **Run Concurrently Checkbox**
-   - Choose between batched and concurrent execution
-   - Located below prompt input, above Think button
-   - Smart default (batched mode) for maximum compatibility
-
-2. **Progressive Batch Execution**
-   - See results immediately as each batch completes
-   - No more waiting for all instances to finish
-   - Visual feedback with "⏳ Waiting..." indicators
-
-3. **Enhanced Memory Management**
+1. **Batched Execution Mode**
+   - Run models in batches of 2 to conserve memory
    - Automatic garbage collection between batches
-   - 60% reduction in peak RAM usage (batched mode)
-   - More reliable on systems with limited resources
+   - Prevents out-of-memory errors on systems with limited RAM
+
+2. **Progressive UI Updates**
+   - See results as each batch completes
+   - Real-time progress indicators
+   - No more waiting until all instances finish
+
+3. **Execution Mode Selection**
+   - New checkbox to toggle between concurrent and batched modes
+   - Concurrent: Fast but memory-intensive (all at once)
+   - Batched: Slower but memory-safe (2 at a time with cleanup)
+
+4. **Enhanced Memory Management**
+   - Explicit garbage collection between batches
+   - Memory clearing delays to ensure cleanup
+   - Better resource utilization for large models
 
 ### 💡 Key Benefits
 
-- **Better User Experience**: Progressive updates keep you informed
-- **More Flexibility**: Choose speed vs. memory efficiency
-- **Improved Reliability**: Better memory management prevents crashes
-- **Clear Feedback**: Always know what's running and what's pending
-
-### 📊 Execution Modes
-
-#### Batched Mode (Default - Unchecked)
-- Processes 2 instances at a time
-- Progressive UI updates
-- Lower memory usage
-- Best for: Limited RAM, stability priority
-
-#### Concurrent Mode (Checked)
-- Processes all instances simultaneously
-- All results at once
-- Higher memory usage
-- Best for: High RAM, speed priority
+- **Memory Safety**: Batched mode prevents OOM crashes
+- **Flexibility**: Choose speed (concurrent) or safety (batched)
+- **Visibility**: Progressive updates show real-time progress
+- **Better UX**: Know what's happening while models think
 
 ## Version History
 
-- **v0.3** (2025-01-25): Batched execution, progressive UI, concurrent checkbox
+- **v0.3** (2025-01-10): Batched execution, progressive UI, concurrent checkbox
 - **v0.2** (2025-01-XX): Tournament stack, 6 instances, Gradio UI
 - **v0.1**: Initial release
 
@@ -123,5 +114,5 @@ Copyright Buttonwood Associates 2025
 
 ---
 
-**Current Version: 0.3** | Released: January 25, 2025
+**Current Version: 0.3** | Released: January 10, 2025
 

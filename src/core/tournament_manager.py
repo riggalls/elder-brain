@@ -7,7 +7,6 @@ from typing import List, Dict, Optional, Any
 from dataclasses import dataclass
 
 from langchain_ollama import ChatOllama
-from langchain_core.messages import HumanMessage, SystemMessage
 
 
 @dataclass
@@ -152,11 +151,14 @@ class TournamentManager:
         Satisfies FR2.3: Single configuration action
         """
         results = {}
-        system_prompts = system_prompts or {}
         
         for instance_id, model_name in model_selections.items():
             if model_name:  # Only configure if model is selected
-                system_prompt = system_prompts.get(instance_id, None)
+                # Get system prompt for this instance if provided
+                system_prompt = None
+                if system_prompts and instance_id in system_prompts:
+                    system_prompt = system_prompts[instance_id]
+                
                 success = self.configure_instance(instance_id, model_name, system_prompt=system_prompt)
                 results[instance_id] = success
             else:
@@ -226,15 +228,16 @@ class TournamentManager:
             start_time = time.time()
             
             # FR3.3: Use async methods (ainvoke)
-            # If system prompt is provided and not empty, send as messages
+            # If system prompt is configured, send it as a system message
             if instance_config.system_prompt and instance_config.system_prompt.strip():
+                from langchain_core.messages import HumanMessage, SystemMessage
                 messages = [
                     SystemMessage(content=instance_config.system_prompt),
                     HumanMessage(content=prompt)
                 ]
                 response = await runnable.ainvoke(messages)
             else:
-                # Send as usual if no system prompt
+                # No system prompt, send prompt directly
                 response = await runnable.ainvoke(prompt)
             
             end_time = time.time()

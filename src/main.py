@@ -10,7 +10,7 @@ from pathlib import Path
 
 # Set Ollama to process models sequentially (not in parallel)
 # This prevents memory conflicts when running multiple models
-os.environ['OLLAMA_NUM_PARALLEL'] = '1'
+os.environ['OLLAMA_NUM_PARALLEL'] = '2'
 
 # Add src to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
