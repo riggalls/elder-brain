@@ -1,0 +1,25 @@
+test_format_memory_info (tests.test_system_info.TestSystemInfo.test_format_memory_info) ... ok
+test_get_available_memory_gb (tests.test_system_info.TestSystemInfo.test_get_available_memory_gb) ... ok
+test_get_gpu_vram_gb_failure (tests.test_system_info.TestSystemInfo.test_get_gpu_vram_gb_failure) ... ok
+test_get_gpu_vram_gb_windows (tests.test_system_info.TestSystemInfo.test_get_gpu_vram_gb_windows) ... ok
+test_get_total_memory_gb (tests.test_system_info.TestSystemInfo.test_get_total_memory_gb) ... ok
+test_estimate_model_memory_gb (tests.test_model_info.TestModelInfo.test_estimate_model_memory_gb) ... ok
+test_estimate_total_memory_needed (tests.test_model_info.TestModelInfo.test_estimate_total_memory_needed) ... ok
+test_format_model_display_name (tests.test_model_info.TestModelInfo.test_format_model_display_name) ... ok
+test_get_memory_recommendation (tests.test_model_info.TestModelInfo.test_get_memory_recommendation) ... ok
+test_check_model_can_load_memory_error (tests.test_ollama_helper.TestOllamaHelper.test_check_model_can_load_memory_error) ... ok
+test_check_model_can_load_success (tests.test_ollama_helper.TestOllamaHelper.test_check_model_can_load_success) ... ok
+test_is_server_running (tests.test_ollama_helper.TestOllamaHelper.test_is_server_running) ... ok
+test_list_models (tests.test_ollama_helper.TestOllamaHelper.test_list_models) ... ok
+test_unload_model (tests.test_ollama_helper.TestOllamaHelper.test_unload_model) ... ok
+test_configure_all_instances (tests.test_tournament_manager.TestTournamentManager.test_configure_all_instances) ... ok
+test_configure_instance (tests.test_tournament_manager.TestTournamentManager.test_configure_instance) ... ok
+test_initialization (tests.test_tournament_manager.TestTournamentManager.test_initialization) ... ok
+test_query_instances_batched (tests.test_tournament_manager.TestTournamentManager.test_query_instances_batched) ... ok
+test_query_single_instance_error (tests.test_tournament_manager.TestTournamentManager.test_query_single_instance_error) ... ok
+test_query_single_instance_success (tests.test_tournament_manager.TestTournamentManager.test_query_single_instance_success) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.220s
+
+OK

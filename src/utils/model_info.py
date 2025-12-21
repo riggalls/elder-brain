@@ -17,6 +17,9 @@ def estimate_model_memory_gb(model_name: str) -> float:
     model_lower = model_name.lower()
     
     # Size estimation patterns
+    # IMPORTANT: Check specific sizes FIRST before generic model names
+    # Otherwise "llama3:70b" would match "llama3" and return 4.3 GB instead of 40 GB!
+    
     if 'tinyllama' in model_lower or 'tiny' in model_lower:
         return 0.6
     elif '1b' in model_lower or '1.5b' in model_lower:
@@ -27,14 +30,14 @@ def estimate_model_memory_gb(model_name: str) -> float:
         return 2.5
     elif '4b' in model_lower or 'gemma3:4b' in model_lower:
         return 3.1
-    elif '7b' in model_lower or 'mistral' in model_lower or 'llama3' in model_lower:
-        return 4.3
-    elif '13b' in model_lower:
-        return 8.0
-    elif '34b' in model_lower:
-        return 20.0
     elif '70b' in model_lower:
         return 40.0
+    elif '34b' in model_lower:
+        return 20.0
+    elif '13b' in model_lower:
+        return 8.0
+    elif '7b' in model_lower or 'mistral' in model_lower or 'llama3' in model_lower:
+        return 4.3
     else:
         # Default estimate for unknown models
         return 4.0

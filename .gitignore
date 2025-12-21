@@ -27,6 +27,7 @@ flagged/
 
 # Local config overrides
 config.local.yaml
+model_config.json
 
 # OS
 Thumbs.db

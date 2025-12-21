@@ -3,6 +3,7 @@
 import asyncio
 import time
 import gc
+import requests
 from typing import List, Dict, Optional, Any
 from dataclasses import dataclass
 
@@ -74,6 +75,31 @@ class TournamentManager:
         # Store last batch responses for summary statistics
         self._last_responses: List[Optional[InstanceResponse]] = [None] * 6
     
+    def _unload_model_from_ollama(self, model_name: str) -> bool:
+        """
+        Tell Ollama to immediately unload a model from memory.
+        
+        Args:
+            model_name: Name of the model to unload
+            
+        Returns:
+            True if successful, False otherwise
+        """
+        try:
+            response = requests.post(
+                f"{self.base_url}/api/generate",
+                json={
+                    "model": model_name,
+                    "prompt": "",
+                    "keep_alive": 0  # Immediately unload
+                },
+                timeout=10
+            )
+            return response.status_code == 200
+        except Exception as e:
+            print(f"⚠️ Could not unload {model_name}: {e}")
+            return False
+    
     def configure_instance(
         self, 
         instance_id: str, 
@@ -118,8 +144,8 @@ class TournamentManager:
                 model=model_name,
                 base_url=self.base_url,
                 temperature=temperature,
-                num_ctx=2048,  # Aggressive context limit for memory savings
-                num_predict=512,  # Limit response length
+                num_ctx=2048,  # Reduced for memory-constrained systems (was 4096)
+                num_predict=2048,  # Allow full responses without being too long
                 repeat_penalty=1.1,
             )
             
@@ -292,7 +318,10 @@ class TournamentManager:
         # Execute all queries concurrently
         responses = await asyncio.gather(*tasks)
         
-        return list(responses)
+        # Track last responses for downstream summarization/feedback flows
+        self._last_responses = list(responses)
+        
+        return self._last_responses
     
     def query_all_instances_sync(self, prompt: str) -> List[InstanceResponse]:
         """
@@ -350,7 +379,10 @@ class TournamentManager:
             batch_end = min(batch_start + batch_size, total_instances)
             batch_instances = self.instances[batch_start:batch_end]
             
-            print(f"🔄 Processing batch: Instances {batch_start + 1}-{batch_end}")
+            try:
+                print(f"🔄 Processing batch: Instances {batch_start + 1}-{batch_end}")
+            except UnicodeEncodeError:
+                print(f"Processing batch: Instances {batch_start + 1}-{batch_end}")
             
             # Query only the instances in this batch
             batch_tasks = [
@@ -364,7 +396,10 @@ class TournamentManager:
             
             # Clear memory after each batch (except the last one)
             if batch_end < total_instances:
-                print(f"🧹 Clearing memory after batch {batch_start // batch_size + 1}...")
+                try:
+                    print(f"🧹 Clearing memory after batch {batch_start // batch_size + 1}...")
+                except UnicodeEncodeError:
+                    print(f"Clearing memory after batch {batch_start // batch_size + 1}...")
                 
                 # Force garbage collection
                 gc.collect()
@@ -372,9 +407,15 @@ class TournamentManager:
                 # Small delay to ensure memory is freed
                 await asyncio.sleep(0.5)
                 
-                print(f"✅ Memory cleared, ready for next batch")
+                try:
+                    print(f"✅ Memory cleared, ready for next batch")
+                except UnicodeEncodeError:
+                    print(f"Memory cleared, ready for next batch")
         
-        print(f"✅ All batches completed")
+        try:
+            print(f"✅ All batches completed")
+        except UnicodeEncodeError:
+            print(f"All batches completed")
         return all_responses
     
     def query_instances_batched_sync(self, prompt: str, batch_size: int = 2) -> List[InstanceResponse]:
@@ -432,7 +473,10 @@ class TournamentManager:
             batch_end = min(batch_start + batch_size, total_instances)
             batch_instances = self.instances[batch_start:batch_end]
             
-            print(f"🔄 Processing batch: Instances {batch_start + 1}-{batch_end}")
+            try:
+                print(f"🔄 Processing batch: Instances {batch_start + 1}-{batch_end}")
+            except UnicodeEncodeError:
+                print(f"Processing batch: Instances {batch_start + 1}-{batch_end}")
             
             # Query only the instances in this batch
             batch_tasks = [
@@ -453,17 +497,41 @@ class TournamentManager:
             
             # Clear memory after each batch (except the last one)
             if batch_end < total_instances:
-                print(f"🧹 Clearing memory after batch {batch_start // batch_size + 1}...")
+                try:
+                    print(f"🧹 Clearing memory after batch {batch_start // batch_size + 1}...")
+                except UnicodeEncodeError:
+                    print(f"Clearing memory after batch {batch_start // batch_size + 1}...")
                 
-                # Force garbage collection
+                # PRE-CALCULATION: Identify models needed for the NEXT batch
+                next_batch_end_calc = min(batch_end + batch_size, total_instances)
+                next_batch_instances = self.instances[batch_end:next_batch_end_calc]
+                next_batch_models = {inst.model_name for inst in next_batch_instances if inst.model_name}
+                
+                # CRITICAL: Unload models from Ollama to free actual memory
+                for inst in batch_instances:
+                    if inst.model_name and self._configured.get(inst.instance_id):
+                        # OPTIMIZATION: Only unload if NOT needed in next batch
+                        if inst.model_name in next_batch_models:
+                            print(f"   ♻️ Keeping {inst.model_name} loaded for next batch...")
+                        else:
+                            print(f"   Unloading {inst.model_name} from Ollama...")
+                            self._unload_model_from_ollama(inst.model_name)
+                
+                # Force garbage collection of Python objects
                 gc.collect()
                 
-                # Small delay to ensure memory is freed
-                await asyncio.sleep(0.5)
+                # Small delay to ensure Ollama processes the unload
+                await asyncio.sleep(1.0)
                 
-                print(f"✅ Memory cleared, ready for next batch")
+                try:
+                    print(f"✅ Memory cleared, ready for next batch")
+                except UnicodeEncodeError:
+                    print(f"Memory cleared, ready for next batch")
         
-        print(f"✅ All batches completed")
+        try:
+            print(f"✅ All batches completed")
+        except UnicodeEncodeError:
+            print(f"All batches completed")
     
     def query_instances_batched_with_progress_sync(self, prompt: str, batch_size: int = 2):
         """

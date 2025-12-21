@@ -15,7 +15,7 @@ os.environ['OLLAMA_NUM_PARALLEL'] = '2'
 # Add src to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.ui.gradio_interface import TournamentUI
+# OPTIMIZATION: Defer heavy imports until after connectivity checks
 from src.utils.ollama_helper import OllamaHelper
 from src.utils.system_info import format_memory_info
 
@@ -30,7 +30,7 @@ def main():
     - FTR1.3: Requires running Ollama server
     """
     print("=" * 60)
-    print("🧠 Elder Brain - LangChain Ollama Tournament Stack v0.1")
+    print("🧠 Elder Brain - LangChain Ollama Tournament Stack v0.5")
     print("Copyright Buttonwood Associates 2025")
     print("=" * 60)
     print()
@@ -78,12 +78,15 @@ def main():
     print("=" * 60)
     print()
     
+    # OPTIMIZATION: Import TournamentUI only after connectivity checks pass
+    from src.ui.gradio_interface import TournamentUI
+    
     # Initialize and launch UI
     ui = TournamentUI()
     
     try:
         ui.launch(
-            server_name="127.0.0.1",
+            server_name="0.0.0.0",
             server_port=7860,
             share=False,
             show_error=True
